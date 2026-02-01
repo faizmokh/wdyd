@@ -1,0 +1,61 @@
+@startuml data-models
+skinparam classAttributeIconSize 0
+skinparam monochrome true
+
+class Entry {
+    +id: int
+    +date: str (YYYY-MM-DD)
+    +section: Section
+    +text: str
+    +done: bool
+    +created_at: datetime
+    --
+    +toggle_done(): void
+    +update_text(new_text: str): void
+}
+
+enum Section {
+    PLAN
+    BLOCKER
+}
+
+class DayEntries {
+    +date: str
+    +plans: list[Entry]
+    +blockers: list[Entry]
+    --
+    +add_plan(text: str): Entry
+    +add_blocker(text: str): Entry
+    +move_to_plan(entry: Entry): void
+    +move_to_blocker(entry: Entry): void
+    +remove(entry: Entry): void
+}
+
+class WeekView {
+    +start_date: date
+    +days: list[DayEntries]
+    --
+    +get_day(date: str): DayEntries
+    +has_entries(date: str): bool
+}
+
+Entry "1" --> "1" Section : has
+DayEntries "1" *-- "0..*" Entry : contains
+WeekView "1" *-- "5" DayEntries : displays
+
+note right of Entry
+  SQLite table: entries
+  Primary storage unit
+end note
+
+note right of DayEntries
+  In-memory aggregate
+  Groups entries by date
+end note
+
+note right of WeekView
+  UI helper for week navigation
+  Mon-Fri view
+end note
+
+@enduml
