@@ -60,11 +60,19 @@ class EntryItem(Widget):
         Args:
             _selected: New selection state (unused, handled by framework).
         """
-        self.update_display()
+        if self.is_mounted:
+            self.update_display()
 
     def update_display(self) -> None:
         """Update the entry item display based on current state."""
-        label = self.query_one(Label)
+        if not self.is_mounted:
+            return
+
+        try:
+            label = self.query_one(Label)
+        except Exception:
+            # Widget not yet composed
+            return
 
         # Format the entry text
         done_marker = "✓" if self.entry.done else " "
@@ -132,7 +140,8 @@ class EntryList(Widget):
         Args:
             _new_entries: New list of entries (unused, handled by framework).
         """
-        self.refresh_list()
+        if self.is_mounted:
+            self.refresh_list()
 
     def watch_selected_index(self, _new_index: int) -> None:
         """React to selection index changes by updating item highlights.
@@ -140,7 +149,8 @@ class EntryList(Widget):
         Args:
             _new_index: New selection index (unused, handled by framework).
         """
-        self.refresh_list()
+        if self.is_mounted:
+            self.refresh_list()
 
     def refresh_list(self) -> None:
         """Refresh the entire entry list display."""

@@ -61,7 +61,16 @@ class CommandInput(Widget):
         Args:
             enabled: New enabled state.
         """
-        input_widget = self.query_one(Input)
+        # Only update if widget is mounted and has children
+        if not self.is_mounted:
+            return
+
+        try:
+            input_widget = self.query_one(Input)
+        except Exception:
+            # Widget not yet composed
+            return
+
         input_widget.disabled = not enabled
         if not enabled:
             input_widget.placeholder = "Commands disabled (viewing past day)"
@@ -70,7 +79,12 @@ class CommandInput(Widget):
 
     def on_mount(self) -> None:
         """Initialize widget state when mounted."""
-        self.watch_is_enabled(self.is_enabled)
+        input_widget = self.query_one(Input)
+        input_widget.disabled = not self.is_enabled
+        if not self.is_enabled:
+            input_widget.placeholder = "Commands disabled (viewing past day)"
+        else:
+            input_widget.placeholder = "Enter command (e.g., /plan Fix bug)"
 
     async def on_input_submitted(self, event: Input.Submitted) -> None:
         """Handle command submission.

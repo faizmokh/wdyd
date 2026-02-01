@@ -58,7 +58,8 @@ class WeekBar(Widget):
         Args:
             _new_date: The newly selected date (unused, handled by framework).
         """
-        self.update_display()
+        if self.is_mounted:
+            self.update_display()
 
     def update_display(self) -> None:
         """Update the week bar display based on current selected date."""
