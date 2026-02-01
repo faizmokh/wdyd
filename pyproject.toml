@@ -1,0 +1,94 @@
+[project]
+name = "wdyd"
+version = "0.1.0"
+description = "What Did You Do - A TUI application for tracking daily work plans and blockers"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=0.50.0",
+]
+
+[project.scripts]
+wdyd = "wdyd.__main__:main"
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.8.0",
+    "mypy>=1.8.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "pytest-textual-snapshot>=1.0.0",
+    "pre-commit>=4.0.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+src = ["src"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",      # pycodestyle
+    "F",           # pyflakes
+    "I",           # isort
+    "N",           # pep8-naming
+    "UP",          # pyupgrade
+    "ANN",         # type annotations
+    "ASYNC",       # async linting (CRITICAL for Textual!)
+    "S",           # security checks
+    "B",           # bugbear
+    "C4", "PIE",   # comprehensions and misc
+    "PT",          # pytest style
+    "SIM",         # simplifications
+    "RET", "ARG",  # returns and arguments
+    "PTH",         # use pathlib
+    "PL",          # pylint rules
+    "RUF",         # ruff-specific
+]
+ignore = [
+    "PLR0913", # many arguments (common in Textual widgets)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "ANN201", "S108", "PLR2004"]  # Allow assert, temp paths, magic numbers in tests
+
+[tool.ruff.lint.isort]
+known-first-party = ["wdyd"]
+
+[tool.mypy]
+# Strict type checking
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+check_untyped_defs = true
+no_implicit_reexport = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = [
+    "--strict-markers",
+    "--cov=wdyd",
+    "--cov-report=term-missing",
+    "--cov-report=html",
+    "--cov-fail-under=80",
+]
+markers = [
+    "slow: slow-running tests",
+    "integration: integration tests",
+]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
