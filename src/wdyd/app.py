@@ -74,6 +74,16 @@ class WdydApp(App[None]):
         border: solid $primary;
     }
 
+    EntryItem {
+        height: auto;
+        width: 100%;
+    }
+
+    EntryItem Label {
+        height: auto;
+        width: 100%;
+    }
+
     .empty-hint {
         text-style: italic;
         color: $text-muted;

@@ -52,7 +52,15 @@ class EntryItem(Widget):
         Yields:
             Label widget containing the formatted entry.
         """
-        yield Label(id=f"entry-{self.entry.id}")
+        # Format the entry text immediately
+        done_marker = "✓" if self.entry.done else " "
+        text = f"{self.item_number}. {done_marker} {self.entry.text}"
+
+        # Apply selection highlighting if needed
+        if self.is_selected:
+            text = f"[reverse]{text}[/reverse]"
+
+        yield Label(text, id=f"entry-{self.entry.id}")
 
     def watch_is_selected(self, _selected: bool) -> None:
         """React to selection state changes by updating display.
@@ -136,7 +144,7 @@ class EntryList(Widget):
         Yields:
             VerticalScroll container for the entry items.
         """
-        yield VerticalScroll(id=f"{self.section}-list")
+        yield VerticalScroll(id=f"{self.section}-scroll")
 
     def watch_entries(self, _new_entries: list[Entry]) -> None:
         """React to entries list changes by refreshing the display.
@@ -158,7 +166,12 @@ class EntryList(Widget):
 
     def refresh_list(self) -> None:
         """Refresh the entire entry list display."""
-        container = self.query_one(VerticalScroll)
+        try:
+            container = self.query_one(f"#{self.section}-scroll", VerticalScroll)
+        except Exception:
+            # Container not found - widget might not be fully mounted yet
+            return
+
         container.remove_children()
 
         if not self.entries:
