@@ -9,13 +9,17 @@ from pathlib import Path
 from typing import ClassVar
 
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Container, Vertical
+from textual.events import ScreenResume
 from textual.widgets import Footer, Header
 
 from wdyd.db import Database
 from wdyd.models import Entry
 from wdyd.widgets.command_input import CommandInput
 from wdyd.widgets.entry_list import EntryList
+from wdyd.widgets.help_screen import HelpScreen
+from wdyd.widgets.section_header import SectionHeader
 from wdyd.widgets.week_bar import WeekBar
 
 
@@ -44,6 +48,10 @@ class WdydApp(App[None]):
         dock: bottom;
     }
 
+    #main-content {
+        width: 100%;
+    }
+
     WeekBar {
         height: 3;
         padding: 1;
@@ -55,9 +63,10 @@ class WdydApp(App[None]):
         padding: 1;
     }
 
-    .section-header {
+    SectionHeader {
         text-style: bold;
         margin-bottom: 1;
+        color: $accent;
     }
 
     EntryList {
@@ -65,24 +74,34 @@ class WdydApp(App[None]):
         border: solid $primary;
     }
 
+    .empty-hint {
+        text-style: italic;
+        color: $text-muted;
+        padding: 1;
+    }
+
     CommandInput {
         height: 3;
-        padding: 1;
         background: $panel;
+        padding: 0 1;
+    }
+
+    CommandInput Input {
+        height: auto;
     }
     """
 
     BINDINGS: ClassVar = [
-        ("up", "navigate_up", "Navigate up"),
-        ("down", "navigate_down", "Navigate down"),
-        ("left", "navigate_left", "Previous day"),
-        ("right", "navigate_right", "Next day"),
-        ("tab", "switch_section", "Switch section"),
-        ("x", "toggle_done", "Toggle done"),
-        ("d", "delete_entry", "Delete entry"),
-        ("t", "jump_to_today", "Jump to today"),
-        ("?", "help", "Show help"),
-        ("ctrl+c", "quit", "Quit"),
+        Binding("up", "navigate_up", "Navigate up", show=False),
+        Binding("down", "navigate_down", "Navigate down", show=False),
+        Binding("left", "navigate_left", "Prev day", priority=True),
+        Binding("right", "navigate_right", "Next day", priority=True),
+        Binding("tab", "switch_section", "Switch section", show=False),
+        Binding("x", "toggle_done", "Toggle done", priority=True),
+        Binding("d", "delete_entry", "Delete", priority=True),
+        Binding("t", "jump_to_today", "Today", priority=True),
+        Binding("?", "help", "Help", priority=True),
+        Binding("ctrl+c", "quit", "Quit", show=False),
     ]
 
     def __init__(self, db_path: Path) -> None:
@@ -103,41 +122,45 @@ class WdydApp(App[None]):
             UI components including header, week bar, entry lists, and command input.
         """
         yield Header()
-        yield WeekBar(
-            selected_date=self.selected_date,
-            has_entries=self.has_entries,
-        )
 
-        with Container(classes="section-container"):
-            yield Vertical(
-                classes="plan-section",
-            )
-            yield EntryList(
-                section="plan",
-                current_date=self.selected_date,
-                on_entry_action=self.handle_entry_action,
+        with Vertical(id="main-content"):
+            yield WeekBar(
+                selected_date=self.selected_date,
+                has_entries=self.has_entries,
             )
 
-        with Container(classes="section-container"):
-            yield Vertical(
-                classes="blocker-section",
-            )
-            yield EntryList(
-                section="blocker",
-                current_date=self.selected_date,
-                on_entry_action=self.handle_entry_action,
+            with Container(classes="section-container"):
+                yield SectionHeader(section="plan", id="plan-header")
+                yield EntryList(
+                    id="plan-list",
+                    section="plan",
+                    current_date=self.selected_date,
+                    on_entry_action=self.handle_entry_action,
+                )
+
+            with Container(classes="section-container"):
+                yield SectionHeader(section="blocker", id="blocker-header")
+                yield EntryList(
+                    id="blocker-list",
+                    section="blocker",
+                    current_date=self.selected_date,
+                    on_entry_action=self.handle_entry_action,
+                )
+
+            yield CommandInput(
+                is_enabled=(self.selected_date == date.today()),
+                on_command=self.handle_command,
             )
 
-        yield CommandInput(
-            is_enabled=(self.selected_date == date.today()),
-            on_command=self.handle_command,
-        )
         yield Footer()
 
     def on_mount(self) -> None:
         """Initialize app state when mounted."""
         self.db.initialize()
         self.load_entries()
+        # Show help on first launch (modal screen, will block input until dismissed)
+        # Use callback to restore focus when help screen is dismissed
+        self.push_screen(HelpScreen(), self._restore_command_input_focus)
 
     def has_entries(self, check_date: date) -> bool:
         """Check if a given date has any entries.
@@ -148,6 +171,9 @@ class WdydApp(App[None]):
         Returns:
             True if the date has any plan or blocker entries.
         """
+        if not self.db.conn:
+            # Database not initialized yet (happens during compose)
+            return False
         entries = self.db.get_entries_by_date(check_date.isoformat())
         return len(entries) > 0
 
@@ -158,14 +184,20 @@ class WdydApp(App[None]):
         # Load plan entries
         plan_rows = self.db.get_entries_by_date(date_str, "plan")
         plan_entries = [self.row_to_entry(row) for row in plan_rows]
-        plan_list = self.query_one("EntryList[section='plan']", EntryList)
+        plan_list = self.query_one("#plan-list", EntryList)
         plan_list.set_entries(plan_entries)
 
         # Load blocker entries
         blocker_rows = self.db.get_entries_by_date(date_str, "blocker")
         blocker_entries = [self.row_to_entry(row) for row in blocker_rows]
-        blocker_list = self.query_one("EntryList[section='blocker']", EntryList)
+        blocker_list = self.query_one("#blocker-list", EntryList)
         blocker_list.set_entries(blocker_entries)
+
+        # Update section header counts
+        plan_header = self.query_one("#plan-header", SectionHeader)
+        plan_header.update_count(len(plan_entries))
+        blocker_header = self.query_one("#blocker-header", SectionHeader)
+        blocker_header.update_count(len(blocker_entries))
 
         # Update week bar
         week_bar = self.query_one(WeekBar)
@@ -291,10 +323,8 @@ class WdydApp(App[None]):
             The focused EntryList widget, or None if not found.
         """
         try:
-            return self.query_one(
-                f"EntryList[section='{self.focused_section}']",
-                EntryList,
-            )
+            list_id = f"#{self.focused_section}-list"
+            return self.query_one(list_id, EntryList)
         except Exception:
             return None
 
@@ -343,11 +373,31 @@ class WdydApp(App[None]):
 
     def action_help(self) -> None:
         """Show help overlay."""
-        # TODO: Implement help overlay
+        self.push_screen(HelpScreen(), self._restore_command_input_focus)
 
     async def action_quit(self) -> None:
         """Quit the application."""
         self.exit()
+
+    def _restore_command_input_focus(self, _result: None = None) -> None:
+        """Restore focus to command input after modal screen dismissal.
+
+        Args:
+            _result: Unused result from the dismissed screen.
+        """
+        command_input = self.query_one(CommandInput)
+        command_input.focus_input()
+
+    def on_screen_resume(self, _event: ScreenResume) -> None:
+        """Restore focus to command input when main screen resumes.
+
+        This handles cases where modal screens are dismissed via pop_screen()
+        instead of dismiss().
+
+        Args:
+            _event: The screen resume event (unused).
+        """
+        self._restore_command_input_focus()
 
     def on_shutdown(self) -> None:
         """Clean up resources when app shuts down."""

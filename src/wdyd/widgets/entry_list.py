@@ -111,6 +111,8 @@ class EntryList(Widget):
         section: str,
         current_date: date | None = None,
         on_entry_action: Callable[[str, int], None] | None = None,
+        name: str | None = None,
+        id: str | None = None,
     ) -> None:
         """Initialize entry list widget.
 
@@ -119,8 +121,10 @@ class EntryList(Widget):
             current_date: Date for which entries are displayed.
             on_entry_action: Optional callback for entry actions.
                            Called with (action_type, entry_id).
+            name: Optional widget name.
+            id: Optional widget ID.
         """
-        super().__init__()
+        super().__init__(name=name, id=id)
         self.section = section
         self.current_date = current_date or date.today()
         self.on_entry_action = on_entry_action or (lambda _action, _id: None)
@@ -156,6 +160,14 @@ class EntryList(Widget):
         """Refresh the entire entry list display."""
         container = self.query_one(VerticalScroll)
         container.remove_children()
+
+        if not self.entries:
+            # Show empty state hint
+            section = self.section.capitalize()
+            command = section.lower()
+            hint_text = f"No {command}s yet.\nType /{command} <text> to add an item."
+            container.mount(Label(hint_text, classes="empty-hint"))
+            return
 
         for i, entry in enumerate(self.entries):
             item = EntryItem(
