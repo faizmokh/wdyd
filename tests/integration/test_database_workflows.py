@@ -3,7 +3,7 @@
 Tests database operations integrated with the app lifecycle.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -73,24 +73,30 @@ async def test_entries_persist_across_dates(db_path: Path) -> None:
         db_path: Path to temporary database file.
     """
     app = WdydApp(db_path)
+    yesterday = date.today() - timedelta(days=1)
 
     async with app.run_test():
         # Add entry for today
         app.handle_command("plan", "Today's task")
 
-        # Navigate to tomorrow
-        app.action_navigate_right()
+        # Navigate to yesterday (can't navigate to tomorrow due to max_date constraint)
+        app.action_navigate_left()
 
-        # Add entry for tomorrow
-        app.handle_command("plan", "Tomorrow's task")
+        # Add entry for yesterday
+        app.handle_command("plan", "Yesterday's task")
 
         # Navigate back to today
-        app.action_navigate_left()
+        app.action_navigate_right()
 
         # Assert: today has one entry
         today_entries = app.db.get_entries_by_date(date.today().isoformat(), "plan")
         assert len(today_entries) == 1
         assert today_entries[0]["text"] == "Today's task"
+
+        # Assert: yesterday has one entry
+        yesterday_entries = app.db.get_entries_by_date(yesterday.isoformat(), "plan")
+        assert len(yesterday_entries) == 1
+        assert yesterday_entries[0]["text"] == "Yesterday's task"
 
 
 @pytest.mark.asyncio

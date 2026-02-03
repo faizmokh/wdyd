@@ -3,7 +3,7 @@
 Tests the full flow from user commands through the app to database persistence.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -214,24 +214,6 @@ async def test_delete_entry_action_removes_from_database(db_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_navigate_right_increments_selected_date(db_path: Path) -> None:
-    """Test that navigating right increments the selected date.
-
-    Args:
-        db_path: Path to temporary database file.
-    """
-    app = WdydApp(db_path)
-    original_date = app.selected_date
-
-    async with app.run_test():
-        app.action_navigate_right()
-
-        assert app.selected_date == original_date + __import__("datetime").timedelta(
-            days=1
-        )
-
-
-@pytest.mark.asyncio
 async def test_navigate_left_decrements_selected_date(db_path: Path) -> None:
     """Test that navigating left decrements the selected date.
 
@@ -259,9 +241,9 @@ async def test_jump_to_today_sets_selected_date_to_today(db_path: Path) -> None:
     app = WdydApp(db_path)
 
     async with app.run_test():
-        # Navigate away from today
-        app.action_navigate_right()
-        app.action_navigate_right()
+        # Navigate away from today (use left navigation since right is blocked on today)
+        app.action_navigate_left()
+        app.action_navigate_left()
         assert app.selected_date != date.today()
 
         # Act: jump to today
@@ -394,3 +376,116 @@ async def test_move_entry_disabled_on_past_date(app_with_entries: WdydApp) -> No
 
     # Focus did not change
     assert app.focused_section == "plan"
+
+
+@pytest.mark.asyncio
+async def test_navigate_right_blocked_on_today(db_path: Path) -> None:
+    """Test that navigating right from today is blocked (no future days).
+
+    Args:
+        db_path: Path to temporary database file.
+    """
+    app = WdydApp(db_path)
+    today = date.today()
+
+    async with app.run_test():
+        # Start on today
+        assert app.selected_date == today
+
+        # Try to navigate to tomorrow
+        app.action_navigate_right()
+
+        # Assert: should still be on today (blocked)
+        assert app.selected_date == today
+
+
+@pytest.mark.asyncio
+async def test_navigate_left_from_today_works(db_path: Path) -> None:
+    """Test that navigating left from today still works.
+
+    Args:
+        db_path: Path to temporary database file.
+    """
+    app = WdydApp(db_path)
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+
+    async with app.run_test():
+        # Navigate to yesterday
+        app.action_navigate_left()
+
+        # Assert: should be on yesterday
+        assert app.selected_date == yesterday
+
+
+@pytest.mark.asyncio
+async def test_navigate_on_past_date_allows_both_directions(db_path: Path) -> None:
+    """Test that on past dates, both directions work (until hitting today).
+
+    Args:
+        db_path: Path to temporary database file.
+    """
+    app = WdydApp(db_path)
+    past_date = date(2024, 1, 10)
+
+    async with app.run_test():
+        # Set to a past date
+        app.selected_date = past_date
+        app.load_entries()  # Sync the WeekBar's selected_date
+
+        # Navigate backward (should work)
+        app.action_navigate_left()
+        assert app.selected_date == date(2024, 1, 9)
+
+        # Navigate forward (should work, won't hit today yet)
+        app.action_navigate_right()
+        assert app.selected_date == past_date
+
+
+@pytest.mark.asyncio
+async def test_navigate_to_today_blocks_forward(db_path: Path) -> None:
+    """Test that navigating all the way to today blocks further forward.
+
+    Args:
+        db_path: Path to temporary database file.
+    """
+    app = WdydApp(db_path)
+    today = date.today()
+    past_date = today - timedelta(days=2)
+
+    async with app.run_test():
+        # Start on past date
+        app.selected_date = past_date
+
+        # Navigate to today (2 steps)
+        app.action_navigate_right()
+        app.action_navigate_right()
+        assert app.selected_date == today
+
+        # Try to go beyond today (should be blocked)
+        app.action_navigate_right()
+        assert app.selected_date == today
+
+
+@pytest.mark.asyncio
+async def test_jump_to_today_from_past_date(db_path: Path) -> None:
+    """Test that jump_to_today from a past date works correctly.
+
+    Args:
+        db_path: Path to temporary database file.
+    """
+    app = WdydApp(db_path)
+    today = date.today()
+
+    async with app.run_test():
+        # Navigate to past
+        app.selected_date = date(2024, 1, 1)
+        assert app.selected_date != today
+
+        # Jump to today
+        app.action_jump_to_today()
+        assert app.selected_date == today
+
+        # Try to navigate forward (should be blocked)
+        app.action_navigate_right()
+        assert app.selected_date == today

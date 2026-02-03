@@ -4,7 +4,7 @@ Orchestrates the UI and handles user interactions for daily standup tracking.
 """
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from typing import ClassVar
 
@@ -138,6 +138,7 @@ class WdydApp(App[None]):
             yield WeekBar(
                 selected_date=self.selected_date,
                 has_entries=self.has_entries,
+                max_date=date.today(),  # Prevent navigation to future dates
             )
 
             with Container(classes="section-container"):
@@ -360,12 +361,16 @@ class WdydApp(App[None]):
 
     def action_navigate_left(self) -> None:
         """Navigate to the previous day."""
-        self.selected_date -= timedelta(days=1)
+        week_bar = self.query_one(WeekBar)
+        week_bar.navigate_day(-1)
+        self.selected_date = week_bar.selected_date
         self.load_entries()
 
     def action_navigate_right(self) -> None:
         """Navigate to the next day."""
-        self.selected_date += timedelta(days=1)
+        week_bar = self.query_one(WeekBar)
+        week_bar.navigate_day(1)
+        self.selected_date = week_bar.selected_date
         self.load_entries()
 
     def action_switch_section(self) -> None:
