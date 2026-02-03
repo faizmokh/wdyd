@@ -63,3 +63,4 @@ dmypy.json
 
 # Pre-commit
 .pre-commit-cache/
+.worktrees/
