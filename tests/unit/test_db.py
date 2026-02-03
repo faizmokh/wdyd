@@ -299,3 +299,11 @@ def test_move_entry_nonexistent_id(db_with_entries: Database) -> None:
     # Should not raise - just no-op
     db_with_entries.move_entry(9999, "blocker")
     # If we get here without exception, test passes
+
+
+def test_move_entry_without_connection() -> None:
+    """Test that move_entry raises error when database not initialized."""
+    db = Database(Path("/tmp/test.db"))
+
+    with pytest.raises(RuntimeError, match="Database not initialized"):
+        db.move_entry(1, "blocker")
