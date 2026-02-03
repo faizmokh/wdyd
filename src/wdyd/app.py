@@ -109,6 +109,7 @@ class WdydApp(App[None]):
         Binding("tab", "switch_section", "Switch section", show=False),
         Binding("x", "toggle_done", "Toggle done", priority=True),
         Binding("d", "delete_entry", "Delete", priority=True),
+        Binding("m", "move_entry", "Move entry", priority=True),
         Binding("t", "jump_to_today", "Today", priority=True),
         Binding("?", "help", "Help", priority=True),
         Binding("ctrl+c", "quit", "Quit", show=False),
@@ -261,7 +262,7 @@ class WdydApp(App[None]):
         """Handle action on an entry.
 
         Args:
-            action: Action type ('toggle', 'delete', 'edit').
+            action: Action type ('toggle', 'delete', 'edit', 'move').
             entry_id: ID of the entry to act on.
         """
         if action == "toggle":
@@ -269,6 +270,13 @@ class WdydApp(App[None]):
             self.load_entries()
         elif action == "delete":
             self.db.delete_entry(entry_id)
+            self.load_entries()
+        elif action == "move":
+            # Determine destination section (opposite of current)
+            dest = "blocker" if self.focused_section == "plan" else "plan"
+            self.db.move_entry(entry_id, dest)
+            # Switch focus to follow the entry
+            self.focused_section = dest
             self.load_entries()
         elif action == "edit":
             # TODO: Implement inline editing
@@ -375,6 +383,16 @@ class WdydApp(App[None]):
         entry_list = self.get_focused_list()
         if entry_list:
             entry_list.delete_selected()
+
+    def action_move_entry(self) -> None:
+        """Move selected entry to the other section."""
+        # Only allow moves on today's date
+        if self.selected_date != date.today():
+            return
+
+        entry_list = self.get_focused_list()
+        if entry_list:
+            entry_list.move_selected()
 
     def action_jump_to_today(self) -> None:
         """Jump to today's date."""

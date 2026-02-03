@@ -26,6 +26,22 @@ def db_path(tmp_path: Path) -> Path:
     return tmp_path / "test.db"
 
 
+@pytest.fixture
+async def app_with_entries(db_path: Path) -> WdydApp:
+    """Create an app instance with entries for testing.
+
+    Args:
+        db_path: Path to temporary database file.
+
+    Yields:
+        WdydApp: Running app instance initialized for testing.
+    """
+    app = WdydApp(db_path)
+
+    async with app.run_test():
+        yield app
+
+
 @pytest.mark.asyncio
 async def test_plan_command_adds_entry_to_database(db_path: Path) -> None:
     """Test that the 'plan' command adds an entry to the database.
@@ -293,3 +309,88 @@ async def test_quit_command_calls_exit(db_path: Path) -> None:
 
         # Verify exit was called
         app.exit.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_move_entry_plan_to_blocker(app_with_entries: WdydApp) -> None:
+    """Test moving an entry from plan to blocker via keyboard action.
+
+    Args:
+        app_with_entries: App instance initialized for testing.
+    """
+    app = app_with_entries
+
+    # Add a plan entry
+    app.add_entry("plan", "Item to move")
+
+    # Get the entry ID
+    plan_list = app.query_one("#plan-list", EntryList)
+    entry_id = plan_list.entries[0].id
+
+    # Act - trigger move action
+    app.action_move_entry()
+
+    # Assert - entry now in blocker list
+    blocker_list = app.query_one("#blocker-list", EntryList)
+    assert len(blocker_list.entries) == 1
+    assert blocker_list.entries[0].id == entry_id
+    assert blocker_list.entries[0].section == "blocker"
+
+    # And removed from plan
+    assert len(plan_list.entries) == 0
+
+    # Focus switched to blocker
+    assert app.focused_section == "blocker"
+
+
+@pytest.mark.asyncio
+async def test_move_entry_blocker_to_plan(app_with_entries: WdydApp) -> None:
+    """Test moving an entry from blocker to plan.
+
+    Args:
+        app_with_entries: App instance initialized for testing.
+    """
+    app = app_with_entries
+
+    # Add a blocker entry
+    app.add_entry("blocker", "Blocker to move")
+
+    # Switch focus to blocker
+    app.focused_section = "blocker"
+
+    # Act
+    app.action_move_entry()
+
+    # Assert - now in plan
+    plan_list = app.query_one("#plan-list", EntryList)
+    assert len(plan_list.entries) == 1
+    assert plan_list.entries[0].section == "plan"
+
+    # Focus switched to plan
+    assert app.focused_section == "plan"
+
+
+@pytest.mark.asyncio
+async def test_move_entry_disabled_on_past_date(app_with_entries: WdydApp) -> None:
+    """Test that move is silently ignored for past dates.
+
+    Args:
+        app_with_entries: App instance initialized for testing.
+    """
+    app = app_with_entries
+
+    # Add a plan entry
+    app.add_entry("plan", "Should not move")
+
+    # Set date to past
+    app.selected_date = date(2024, 1, 1)
+
+    # Act - should be silently ignored
+    app.action_move_entry()
+
+    # Assert - entry still in plan
+    plan_list = app.query_one("#plan-list", EntryList)
+    assert len(plan_list.entries) == 1
+
+    # Focus did not change
+    assert app.focused_section == "plan"
