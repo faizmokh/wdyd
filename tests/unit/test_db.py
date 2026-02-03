@@ -23,6 +23,21 @@ def temp_db(tmp_path: Path) -> Database:
     return db
 
 
+@pytest.fixture
+def db_with_entries(temp_db: Database) -> Database:
+    """Create a temporary database with sample entries for testing.
+
+    Args:
+        temp_db: Temporary database fixture.
+
+    Returns:
+        Database instance with a plan entry added.
+    """
+    # Add a plan entry for testing moves
+    temp_db.add_entry("2024-01-01", "plan", "Test plan entry")
+    return temp_db
+
+
 def test_database_initialization(tmp_path: Path) -> None:
     """Test database initialization creates tables and indexes."""
     db_path = tmp_path / "test.db"
@@ -240,3 +255,47 @@ def test_row_factory_returns_dict_like_rows(temp_db: Database) -> None:
     assert entry["text"] == "Test task"
     assert entry["date"] == "2026-02-01"
     assert entry["section"] == "plan"
+
+
+def test_move_entry_plan_to_blocker(db_with_entries: Database) -> None:
+    """Test moving an entry from plan to blocker section."""
+    # Setup - get an entry from plan
+    plan_entries = db_with_entries.get_entries_by_date("2024-01-01", "plan")
+    entry_id = plan_entries[0]["id"]
+
+    # Act
+    db_with_entries.move_entry(entry_id, "blocker")
+
+    # Assert - entry moved to blocker
+    blocker_entries = db_with_entries.get_entries_by_date("2024-01-01", "blocker")
+    assert len(blocker_entries) == 1
+    assert blocker_entries[0]["id"] == entry_id
+    assert blocker_entries[0]["section"] == "blocker"
+
+    # And removed from plan
+    plan_after = db_with_entries.get_entries_by_date("2024-01-01", "plan")
+    assert len(plan_after) == 0
+
+
+def test_move_entry_blocker_to_plan(db_with_entries: Database) -> None:
+    """Test moving an entry from blocker to plan section."""
+    # Add a blocker entry
+    entry_id = db_with_entries.add_entry("2024-01-01", "blocker", "Test blocker")
+
+    # Act
+    db_with_entries.move_entry(entry_id, "plan")
+
+    # Assert
+    plan_entries = db_with_entries.get_entries_by_date("2024-01-01", "plan")
+    # Should have 2 plan entries now (original from fixture + moved entry)
+    assert len(plan_entries) == 2
+    # Find the moved entry
+    moved_entry = next(e for e in plan_entries if e["id"] == entry_id)
+    assert moved_entry["section"] == "plan"
+
+
+def test_move_entry_nonexistent_id(db_with_entries: Database) -> None:
+    """Test moving a non-existent entry does nothing."""
+    # Should not raise - just no-op
+    db_with_entries.move_entry(9999, "blocker")
+    # If we get here without exception, test passes

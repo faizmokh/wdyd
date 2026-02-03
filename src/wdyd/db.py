@@ -190,6 +190,26 @@ class Database:
         )
         self.conn.commit()
 
+    def move_entry(self, entry_id: int, new_section: str) -> None:
+        """Move an entry to a different section.
+
+        Args:
+            entry_id: ID of the entry to move.
+            new_section: Destination section ('plan' or 'blocker').
+
+        Raises:
+            RuntimeError: If database is not initialized.
+        """
+        if not self.conn:
+            raise RuntimeError("Database not initialized")
+
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "UPDATE entries SET section = ? WHERE id = ?",
+            (new_section, entry_id),
+        )
+        self.conn.commit()
+
     def clear_section(self, date: str, section: str) -> None:
         """Clear all entries for a specific date and section.
 
