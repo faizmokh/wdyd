@@ -74,6 +74,9 @@ class WeekBar(Widget):
         days_since_monday = current_date.weekday()
         week_start = current_date - timedelta(days=days_since_monday)
 
+        # Get today for special highlighting
+        today = date.today()
+
         # Build the week display
         parts = ["◀"]
 
@@ -84,10 +87,15 @@ class WeekBar(Widget):
             # Add spacing
             parts.append(" ")
 
-            # Highlight selected day
+            # Apply different styles based on date context
             if day_date == current_date:
+                # Currently selected day - bold cyan
                 parts.append(f"[bold cyan]{day_name}[/bold cyan]")
+            elif day_date == today:
+                # Today (if not selected) - cyan but not bold to show it's special
+                parts.append(f"[cyan]{day_name}[/cyan]")
             else:
+                # Regular day
                 parts.append(day_name)
 
         parts.append(" ▶")
@@ -96,7 +104,14 @@ class WeekBar(Widget):
         parts.append("\n ")
         for i in range(7):
             day_date = week_start + timedelta(days=i)
-            indicator = "●" if self.has_entries(day_date) else "○"
+            has_entry = self.has_entries(day_date)
+
+            # Different indicator styles for today
+            if day_date == today:
+                # Today's indicator is more prominent
+                indicator = "[cyan]●[/cyan]" if has_entry else "[cyan]○[/cyan]"
+            else:
+                indicator = "●" if has_entry else "○"
 
             # Calculate spacing (roughly centered under day name)
             if i == 0:

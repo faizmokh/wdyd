@@ -1,10 +1,11 @@
 """Tests for WeekBar widget."""
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from textual.app import App, ComposeResult
+from textual.widgets import Static
 
 from wdyd.widgets.week_bar import WeekBar
 
@@ -179,3 +180,44 @@ async def test_weekbar_max_date_defaults_to_none() -> None:
         # With no max_date, forward navigation should work
         week_bar.navigate_day(1)
         assert week_bar.selected_date == date(2024, 1, 16)
+
+
+@pytest.mark.asyncio
+async def test_weekbar_highlights_today_differently() -> None:
+    """Test that today is visually distinct from other days."""
+    # Select yesterday so today is NOT selected
+    yesterday = date.today() - timedelta(days=1)
+
+    app = WeekBarTestApp(selected_date=yesterday)
+    async with app.run_test() as _pilot:
+        await _pilot.pause()
+        week_bar = app.query_one(WeekBar)
+        display = week_bar.query_one("#week-display", Static)
+
+        # Today should have "cyan" highlighting even though it's not selected
+        display_text = display.content
+        # Today should be highlighted in cyan even though it's not selected
+        # We should see "[cyan]Xxx[/cyan]" where Xxx is today's day name
+        today_day_name = date.today().strftime("%a")
+        assert f"[cyan]{today_day_name}[/cyan]" in display_text
+
+
+@pytest.mark.asyncio
+async def test_weekbar_displays_today_indicator() -> None:
+    """Test that the week bar shows when a day is 'today' with cyan color."""
+    # Select yesterday so today is NOT selected, allowing us to verify
+    # that today's indicator is cyan regardless of selection state
+    yesterday = date.today() - timedelta(days=1)
+
+    app = WeekBarTestApp(selected_date=yesterday)
+    async with app.run_test() as _pilot:
+        await _pilot.pause()
+        week_bar = app.query_one(WeekBar)
+        week_bar.update_display()
+        display = week_bar.query_one("#week-display", Static)
+
+        # Today's indicator should be highlighted in cyan
+        # When today has entries, indicator is [cyan]●[/cyan]
+        # When today has no entries, indicator is [cyan]○[/cyan]
+        display_text = display.content
+        assert "[cyan]●[/cyan]" in display_text or "[cyan]○[/cyan]" in display_text
