@@ -240,3 +240,9 @@ class EntryList(Widget):
         selected = self.get_selected_entry()
         if selected:
             self.on_entry_action("edit", selected.id)
+
+    def move_selected(self) -> None:
+        """Move the currently selected entry to another section."""
+        selected = self.get_selected_entry()
+        if selected:
+            self.on_entry_action("move", selected.id)

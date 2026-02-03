@@ -210,3 +210,40 @@ async def test_entry_list_reset_selection_when_entries_change():
 
         # Selection should be clamped to valid range
         assert entry_list.selected_index == 1
+
+
+@pytest.mark.asyncio
+async def test_move_selected_calls_callback():
+    """Test that move_selected triggers the action callback with correct args."""
+    app = EntryListTestApp()
+    async with app.run_test() as _pilot:
+        entry_list = app.query_one(EntryList)
+        entry = Entry(
+            id=42,
+            date="2024-01-01",
+            section="plan",
+            text="Test entry",
+            done=False,
+            created_at=datetime(2024, 1, 1, 12, 0),
+        )
+        entry_list.set_entries([entry])
+
+        # Act
+        entry_list.move_selected()
+
+        # Assert
+        assert app.last_action == ("move", 42)
+
+
+@pytest.mark.asyncio
+async def test_move_selected_no_entries():
+    """Test that move_selected with no entries doesn't call callback."""
+    app = EntryListTestApp()
+    async with app.run_test() as _pilot:
+        entry_list = app.query_one(EntryList)
+
+        # Act with empty list
+        entry_list.move_selected()
+
+        # Assert - no callback invoked (last_action stays None)
+        assert app.last_action is None
