@@ -64,7 +64,7 @@ class HelpScreen(ModalScreen[None]):
     }
     """
 
-    def compose(self) -> ComposeResult:
+    def compose(self) -> ComposeResult:  # noqa: PLR0915
         """Compose the help screen UI."""
         with Vertical(classes="help-container"):
             yield Static("Keyboard Shortcuts & Commands", classes="help-title")
@@ -92,6 +92,11 @@ class HelpScreen(ModalScreen[None]):
                 with Horizontal(classes="help-row"):
                     yield Static("d", classes="help-key")
                     yield Static("Delete selected entry", classes="help-desc")
+                with Horizontal(classes="help-row"):
+                    yield Static("m", classes="help-key")
+                    yield Static(
+                        "Move to other section (plan ↔ blocker)", classes="help-desc"
+                    )
 
             with Vertical(classes="help-section"):
                 yield Static("Command Input (at bottom):", classes="help-section-title")
