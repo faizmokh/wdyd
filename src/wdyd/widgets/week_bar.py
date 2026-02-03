@@ -76,9 +76,10 @@ class WeekBar(Widget):
 
         # Get today for special highlighting
         today = date.today()
+        on_max_date = self.max_date is not None and current_date >= self.max_date
 
         # Build the week display
-        parts = ["◀"]
+        parts = ["◀"]  # Left arrow always shown
 
         for i in range(7):
             day_date = week_start + timedelta(days=i)
@@ -92,13 +93,15 @@ class WeekBar(Widget):
                 # Currently selected day - bold cyan
                 parts.append(f"[bold cyan]{day_name}[/bold cyan]")
             elif day_date == today:
-                # Today (if not selected) - cyan but not bold to show it's special
+                # Today (if not selected) - cyan but not bold
                 parts.append(f"[cyan]{day_name}[/cyan]")
             else:
                 # Regular day
                 parts.append(day_name)
 
-        parts.append(" ▶")
+        # Only show right arrow if not at max_date
+        if not on_max_date:
+            parts.append(" ▶")
 
         # Add indicator row
         parts.append("\n ")

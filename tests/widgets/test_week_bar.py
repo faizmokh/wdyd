@@ -221,3 +221,52 @@ async def test_weekbar_displays_today_indicator() -> None:
         # When today has no entries, indicator is [cyan]○[/cyan]
         display_text = display.content
         assert "[cyan]●[/cyan]" in display_text or "[cyan]○[/cyan]" in display_text
+
+
+@pytest.mark.asyncio
+async def test_weekbar_hides_right_arrow_on_today() -> None:
+    """Test that the right navigation arrow is hidden when on today."""
+    today = date(2024, 1, 15)
+
+    app = WeekBarTestApp(selected_date=today, max_date=today)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        week_bar.update_display()
+        display = week_bar.query_one("#week-display", Static)
+        display_text = display.content
+
+        # Right arrow should not be in display
+        assert " ▶" not in display_text
+
+
+@pytest.mark.asyncio
+async def test_weekbar_shows_right_arrow_on_past_date() -> None:
+    """Test that the right arrow is shown when on a past date."""
+    past_date = date(2024, 1, 10)
+    today = date(2024, 1, 15)
+
+    app = WeekBarTestApp(selected_date=past_date, max_date=today)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        week_bar.update_display()
+        display = week_bar.query_one("#week-display", Static)
+        display_text = display.content
+
+        # Right arrow should be visible when not on max_date
+        assert " ▶" in display_text
+
+
+@pytest.mark.asyncio
+async def test_weekbar_shows_left_arrow_always() -> None:
+    """Test that the left arrow is always shown."""
+    today = date(2024, 1, 15)
+
+    app = WeekBarTestApp(selected_date=today, max_date=today)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        week_bar.update_display()
+        display = week_bar.query_one("#week-display", Static)
+        display_text = display.content
+
+        # Left arrow should always be visible
+        assert "◀" in display_text
