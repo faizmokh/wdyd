@@ -32,6 +32,7 @@ class WeekBar(Widget):
         self,
         selected_date: date | None = None,
         has_entries: Callable[[date], bool] | None = None,
+        max_date: date | None = None,
     ) -> None:
         """Initialize WeekBar widget.
 
@@ -39,10 +40,13 @@ class WeekBar(Widget):
             selected_date: Initial selected date (defaults to today).
             has_entries: Optional callback that takes a date and returns bool
                         indicating if that date has any entries.
+            max_date: Optional maximum date for navigation. If set, prevents
+                      navigating to dates beyond this value.
         """
         super().__init__()
         self.selected_date = selected_date or date.today()
         self.has_entries: Callable[[date], bool] = has_entries or (lambda _: False)
+        self.max_date = max_date
 
     def compose(self) -> ComposeResult:
         """Compose the week bar widget.
@@ -108,7 +112,13 @@ class WeekBar(Widget):
         Args:
             delta: Number of days to move (-1 for previous, +1 for next).
         """
-        self.selected_date = self.selected_date + timedelta(days=delta)
+        new_date = self.selected_date + timedelta(days=delta)
+
+        # Check if navigation would exceed max_date
+        if self.max_date is not None and new_date > self.max_date:
+            return  # Silently ignore navigation beyond max_date
+
+        self.selected_date = new_date
 
     def navigate_to_today(self) -> None:
         """Navigate to today's date."""

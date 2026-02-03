@@ -16,17 +16,20 @@ class WeekBarTestApp(App[None]):
         self,
         selected_date: date | None = None,
         has_entries_callback: Callable[[date], bool] | None = None,
+        max_date: date | None = None,
     ) -> None:
         """Initialize test app."""
         super().__init__()
         self.selected_date = selected_date or date(2026, 2, 3)  # Monday
         self.has_entries = has_entries_callback or (lambda _: False)
+        self.max_date = max_date
 
     def compose(self) -> ComposeResult:
         """Compose test app with WeekBar."""
         yield WeekBar(
             selected_date=self.selected_date,
             has_entries=self.has_entries,
+            max_date=self.max_date,
         )
 
 
@@ -107,3 +110,72 @@ async def test_week_bar_shows_entry_indicators():
 
         # Should have called has_entries for days in the week
         assert len(entries_checked) > 0
+
+
+@pytest.mark.asyncio
+async def test_weekbar_respects_max_date_on_navigate_forward() -> None:
+    """Test that navigating forward beyond max_date is prevented."""
+    today = date(2024, 1, 15)
+    max_date = today  # max_date is today, no future navigation allowed
+
+    app = WeekBarTestApp(selected_date=today, max_date=max_date)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        # Try to navigate to tomorrow
+        week_bar.navigate_day(1)  # delta=1 means next day
+
+        # Assert: date should not change (blocked at max_date)
+        assert week_bar.selected_date == today
+        assert week_bar.selected_date == max_date
+
+
+@pytest.mark.asyncio
+async def test_weekbar_allows_navigation_up_to_max_date() -> None:
+    """Test that navigation is allowed up to (but not beyond) max_date."""
+    start_date = date(2024, 1, 10)
+    max_date = date(2024, 1, 15)
+
+    app = WeekBarTestApp(selected_date=start_date, max_date=max_date)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        # Navigate to max_date (should be allowed)
+        for _ in range(5):
+            week_bar.navigate_day(1)
+
+        # Assert: should reach max_date
+        assert week_bar.selected_date == max_date
+
+        # Try to go one more day (should be blocked)
+        week_bar.navigate_day(1)
+        assert week_bar.selected_date == max_date
+
+
+@pytest.mark.asyncio
+async def test_weekbar_allows_backward_navigation_unrestricted() -> None:
+    """Test that backward navigation is never restricted."""
+    today = date(2024, 1, 15)
+    max_date = today
+
+    app = WeekBarTestApp(selected_date=today, max_date=max_date)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        # Navigate backward (should always be allowed)
+        week_bar.navigate_day(-1)
+        assert week_bar.selected_date == date(2024, 1, 14)
+
+        # Navigate further back
+        week_bar.navigate_day(-5)
+        assert week_bar.selected_date == date(2024, 1, 9)
+
+
+@pytest.mark.asyncio
+async def test_weekbar_max_date_defaults_to_none() -> None:
+    """Test that max_date defaults to None (unrestricted) for backward compat."""
+    today = date(2024, 1, 15)
+
+    app = WeekBarTestApp(selected_date=today)
+    async with app.run_test() as _pilot:
+        week_bar = app.query_one(WeekBar)
+        # With no max_date, forward navigation should work
+        week_bar.navigate_day(1)
+        assert week_bar.selected_date == date(2024, 1, 16)
