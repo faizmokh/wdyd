@@ -8,13 +8,25 @@ A modern TUI (Terminal User Interface) application for tracking daily work plans
 
 ## Installation
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd wdyd
+### Via Homebrew (recommended)
 
-# Install with uv (recommended)
-uv sync --dev
+```bash
+brew tap faizmokh/tap
+brew install wdyd
+```
+
+### Via pip
+
+```bash
+pip install wdyd
+```
+
+### From source
+
+```bash
+git clone https://github.com/faizmokh/wdyd
+cd wdyd
+uv sync --all-extras
 ```
 
 ## Usage
