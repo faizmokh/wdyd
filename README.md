@@ -2,18 +2,54 @@
 
 A modern TUI (Terminal User Interface) application for tracking daily work plans and blockers, built with Python and Textual.
 
+![wdyd screenshot](docs/images/screenshot.png)
+
 ## Features
 
-*Coming soon*
+- **Daily Standup Tracking**: Track your daily plans and blockers in a clean, terminal-based interface
+- **Week Navigation**: Browse past days with arrow keys, jump back to today with `t`
+- **Visual Entry Indicators**: See at a glance which days have entries (● filled, ○ empty)
+- **Quick Command Palette**: Fast entry creation via command-line style input (`/plan`, `/blocker`)
+- **Keyboard-First Design**: Everything accessible via keyboard shortcuts—no mouse needed
+- **Entry Management**:
+  - Toggle items as done with `x`
+  - Delete entries with `d`
+  - Move items between plans and blockers with `m`
+  - Clear entire sections with `/clear`
+- **SQLite Storage**: All data stored locally in SQLite database
+- **Past Day Viewing**: Review historical entries (editing restricted to today)
 
 ## Installation
 
 ### Via Homebrew (recommended)
 
+The easiest way to install `wdyd` is through Homebrew:
+
 ```bash
+# Add the tap
 brew tap faizmokh/tap
+
+# Install wdyd
 brew install wdyd
+
+# Run the app
+wdyd
 ```
+
+**Updating:**
+
+```bash
+brew upgrade wdyd
+```
+
+**Uninstalling:**
+
+```bash
+brew uninstall wdyd
+brew untap faizmokh/tap
+```
+
+**Data location:** Your data is stored in `~/.local/share/wdyd/wdyd.db`
 
 ### Via pip
 
@@ -31,10 +67,49 @@ uv sync --all-extras
 
 ## Usage
 
+Launch the application:
+
 ```bash
-# Run the application
-uv run wdyd
+wdyd
 ```
+
+### Keyboard Shortcuts
+
+#### Navigation
+
+| Key | Action |
+|-----|--------|
+| `←` / `→` | Previous / Next day |
+| `↑` / `↓` | Navigate up / down in list |
+| `Tab` | Switch between Plan & Blockers sections |
+| `t` | Jump to today |
+| `?` | Show help screen |
+
+#### Entry Actions
+
+| Key | Action |
+|-----|--------|
+| `x` | Toggle done status |
+| `d` | Delete selected entry |
+| `m` | Move to other section (plan ↔ blocker) |
+
+#### Other
+
+| Key | Action |
+|-----|--------|
+| `Ctrl+C` | Quit application |
+
+### Command Palette
+
+Type commands at the bottom input:
+
+| Command | Description |
+|---------|-------------|
+| `/plan <text>` | Add plan item |
+| `/blocker <text>` | Add blocker item |
+| `/rm <n>` | Delete item #n |
+| `/clear plan` \| `/clear blocker` | Clear all items in section |
+| `/quit` or `/q` | Exit application |
 
 ## Development Setup
 
@@ -47,7 +122,7 @@ uv run wdyd
 
 ```bash
 # Install all dependencies including dev tools
-uv sync --dev
+uv sync --extra dev
 
 # Install pre-commit hooks
 uv run pre-commit install
@@ -179,12 +254,41 @@ tests/
 
 ## Architecture
 
-*To be documented as the codebase grows.*
+### Project Structure
+
+```
+src/wdyd/           # Main application code
+  __init__.py       # Package initialization
+  __main__.py       # Entry point
+  app.py            # Main Textual app
+  db.py             # Database operations
+  models.py         # Data models
+  widgets/          # UI widgets
+    command_input.py    # Command palette
+    entry_list.py       # Entry list widget
+    help_screen.py      # Help overlay
+    section_header.py   # Section headers
+    week_bar.py         # Date navigation
+
+tests/              # Test suite
+  conftest.py       # Shared fixtures
+  unit/             # Unit tests
+  integration/      # Integration tests
+  widgets/          # Textual widget tests
+```
+
+### Tech Stack
+
+- **Python**: >= 3.11
+- **UI Framework**: Textual >= 0.50.0
+- **Database**: SQLite (via stdlib)
+- **Package Manager**: uv
+- **Testing**: pytest with async support
 
 ## License
 
-*To be determined*
+MIT
 
 ## Contributing
 
-*To be determined*
+Contributions are welcome! Please feel free to submit a Pull Request.
