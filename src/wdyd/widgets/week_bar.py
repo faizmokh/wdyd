@@ -1,6 +1,6 @@
-"""Week navigation bar widget for wdyd application.
+"""Date navigation bar widget for wdyd application.
 
-Displays a horizontal week strip with day indicators and navigation.
+Displays a single selected date with entry indicator and navigation arrows.
 """
 
 from collections.abc import Callable
@@ -13,17 +13,18 @@ from textual.widgets import Static
 
 
 class WeekBar(Widget):
-    """Week navigation bar showing Mon-Sun with indicators.
+    """Date navigation bar showing a single selected date.
 
-    Displays the current week with:
-    - Day names (Mon, Tue, etc.)
-    - Entry indicators (● for days with entries, ○ for empty days)
-    - Highlighted selected day
-    - Navigation arrows (◀ ▶)
+    Displays the selected date with:
+    - Date in "Day Mon DD" format (e.g., "Mon Feb 3")
+    - Entry indicator (● for days with entries, ○ for empty days)
+    - Bold cyan highlighting when selected date is today
+    - Navigation arrows (◀ always shown, ▶ hidden when on max_date)
 
     Attributes:
         selected_date: Currently selected date (reactive).
         has_entries: Callback to check if a date has entries.
+        max_date: Maximum date for navigation (typically today).
     """
 
     selected_date: reactive[date] = reactive(date.today)
@@ -69,60 +70,33 @@ class WeekBar(Widget):
         """Update the week bar display based on current selected date."""
         display = self.query_one("#week-display", Static)
 
-        # Get the start of the week (Monday)
-        current_date = self.selected_date
-        days_since_monday = current_date.weekday()
-        week_start = current_date - timedelta(days=days_since_monday)
+        # Format the selected date as "Day Mon DD"
+        day_name = self.selected_date.strftime("%a")
+        month_name = self.selected_date.strftime("%b")
+        day_num = self.selected_date.day
 
-        # Get today for special highlighting
+        # Check for entries
+        has_entry = self.has_entries(self.selected_date)
+        indicator = "●" if has_entry else "○"
+
+        # Check if selected date is today for special styling
         today = date.today()
-        on_max_date = self.max_date is not None and current_date >= self.max_date
+        date_str = f"{day_name} {month_name} {day_num}"
 
-        # Build the week display
-        parts = ["◀"]  # Left arrow always shown
+        if self.selected_date == today:
+            # Today gets bold cyan when selected
+            formatted_date = f"[bold cyan]{date_str}[/bold cyan]"
+        else:
+            formatted_date = date_str
 
-        for i in range(7):
-            day_date = week_start + timedelta(days=i)
-            day_name = day_date.strftime("%a")
+        # Check if at max_date to hide right arrow
+        on_max_date = self.max_date is not None and self.selected_date >= self.max_date
 
-            # Add spacing
-            parts.append(" ")
-
-            # Apply different styles based on date context
-            if day_date == current_date:
-                # Currently selected day - bold cyan
-                parts.append(f"[bold cyan]{day_name}[/bold cyan]")
-            elif day_date == today:
-                # Today (if not selected) - cyan but not bold
-                parts.append(f"[cyan]{day_name}[/cyan]")
-            else:
-                # Regular day
-                parts.append(day_name)
-
-        # Only show right arrow if not at max_date
-        if not on_max_date:
-            parts.append(" ▶")
-
-        # Add indicator row
-        parts.append("\n ")
-        for i in range(7):
-            day_date = week_start + timedelta(days=i)
-            has_entry = self.has_entries(day_date)
-
-            # Different indicator styles for today
-            if day_date == today:
-                # Today's indicator is more prominent
-                indicator = "[cyan]●[/cyan]" if has_entry else "[cyan]○[/cyan]"
-            else:
-                indicator = "●" if has_entry else "○"
-
-            # Calculate spacing (roughly centered under day name)
-            if i == 0:
-                parts.append(f" {indicator}  ")
-            else:
-                parts.append(f"  {indicator}  ")
-
-        display.update("".join(parts))
+        # Build display with left arrow, date, entry indicator, and optional right arrow
+        if on_max_date:
+            display.update(f"◀ {formatted_date} {indicator}")
+        else:
+            display.update(f"◀ {formatted_date} {indicator} ▶")
 
     def navigate_day(self, delta: int) -> None:
         """Navigate to a different day.

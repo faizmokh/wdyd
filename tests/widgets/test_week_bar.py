@@ -1,7 +1,7 @@
 """Tests for WeekBar widget."""
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 from textual.app import App, ComposeResult
@@ -45,16 +45,34 @@ async def test_week_bar_initialization():
 
 
 @pytest.mark.asyncio
-async def test_week_bar_displays_current_week():
-    """Test WeekBar displays all days of the week."""
-    test_date = date(2026, 2, 3)  # Monday
+async def test_week_bar_displays_single_date():
+    """Test WeekBar displays a single selected date in 'Day Mon DD' format."""
+    test_date = date(2026, 2, 3)  # Tuesday Feb 3
     app = WeekBarTestApp(selected_date=test_date)
     async with app.run_test() as _pilot:
         await _pilot.pause()
         week_bar = app.query_one(WeekBar)
-        # The week bar should have been updated
-        # Check that we can navigate and it works
-        assert week_bar.selected_date == test_date
+        display = week_bar.query_one("#week-display", Static)
+        display_text = display.content
+
+        # Should display "Tue Feb 3" format
+        assert "Tue Feb 3" in display_text
+
+
+@pytest.mark.asyncio
+async def test_week_bar_displays_today_bold_cyan():
+    """Test WeekBar displays today in bold cyan when selected."""
+    today = date.today()
+    app = WeekBarTestApp(selected_date=today)
+    async with app.run_test() as _pilot:
+        await _pilot.pause()
+        week_bar = app.query_one(WeekBar)
+        display = week_bar.query_one("#week-display", Static)
+        display_text = display.content
+
+        # Today should be bold cyan when selected
+        today_str = today.strftime("%a %b %-d")  # e.g., "Tue Feb 3"
+        assert f"[bold cyan]{today_str}[/bold cyan]" in display_text
 
 
 @pytest.mark.asyncio
@@ -183,47 +201,6 @@ async def test_weekbar_max_date_defaults_to_none() -> None:
 
 
 @pytest.mark.asyncio
-async def test_weekbar_highlights_today_differently() -> None:
-    """Test that today is visually distinct from other days."""
-    # Select yesterday so today is NOT selected
-    yesterday = date.today() - timedelta(days=1)
-
-    app = WeekBarTestApp(selected_date=yesterday)
-    async with app.run_test() as _pilot:
-        await _pilot.pause()
-        week_bar = app.query_one(WeekBar)
-        display = week_bar.query_one("#week-display", Static)
-
-        # Today should have "cyan" highlighting even though it's not selected
-        display_text = display.content
-        # Today should be highlighted in cyan even though it's not selected
-        # We should see "[cyan]Xxx[/cyan]" where Xxx is today's day name
-        today_day_name = date.today().strftime("%a")
-        assert f"[cyan]{today_day_name}[/cyan]" in display_text
-
-
-@pytest.mark.asyncio
-async def test_weekbar_displays_today_indicator() -> None:
-    """Test that the week bar shows when a day is 'today' with cyan color."""
-    # Select yesterday so today is NOT selected, allowing us to verify
-    # that today's indicator is cyan regardless of selection state
-    yesterday = date.today() - timedelta(days=1)
-
-    app = WeekBarTestApp(selected_date=yesterday)
-    async with app.run_test() as _pilot:
-        await _pilot.pause()
-        week_bar = app.query_one(WeekBar)
-        week_bar.update_display()
-        display = week_bar.query_one("#week-display", Static)
-
-        # Today's indicator should be highlighted in cyan
-        # When today has entries, indicator is [cyan]●[/cyan]
-        # When today has no entries, indicator is [cyan]○[/cyan]
-        display_text = display.content
-        assert "[cyan]●[/cyan]" in display_text or "[cyan]○[/cyan]" in display_text
-
-
-@pytest.mark.asyncio
 async def test_weekbar_hides_right_arrow_on_today() -> None:
     """Test that the right navigation arrow is hidden when on today."""
     today = date(2024, 1, 15)
@@ -241,7 +218,7 @@ async def test_weekbar_hides_right_arrow_on_today() -> None:
 
 @pytest.mark.asyncio
 async def test_weekbar_shows_right_arrow_on_past_date() -> None:
-    """Test that the right arrow is shown when on a past date."""
+    """Test that the right arrow is shown when on a past date (not max_date)."""
     past_date = date(2024, 1, 10)
     today = date(2024, 1, 15)
 
@@ -253,6 +230,7 @@ async def test_weekbar_shows_right_arrow_on_past_date() -> None:
         display_text = display.content
 
         # Right arrow should be visible when not on max_date
+        # Format: "◀ Day Mon DD ▶" or "◀ Day Mon DD ● ▶"
         assert " ▶" in display_text
 
 
